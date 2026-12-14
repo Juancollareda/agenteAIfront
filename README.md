@@ -42,3 +42,16 @@ también permite cargar esa demo directamente.
 El archivo se envía a Flask para validarlo; el servidor lo procesa en memoria y
 no lo persiste. El inventario validado se mantiene en el estado de la página y se
 envía al agente al hacer la consulta.
+
+## Cuentas, historial y aprendizaje
+
+Puedes crear una cuenta local o iniciar sesión. Las consultas se guardan por
+usuario en SQLite (`data/agentai.sqlite3`, dentro del backend), y cada persona
+puede registrar si repuso un producto y qué cantidad pidió. Con al menos 20
+decisiones que incluyan ambos resultados, el backend entrena un modelo personal;
+si hay al menos 5 reposiciones positivas, también aprende cantidades. No se
+entrena con las respuestas de Gemini.
+
+Este acceso es un prototipo local, no un sistema listo para producción. Configura
+`FLASK_SECRET_KEY` en el `.env` del backend y no reutilices contraseñas
+importantes.

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import AuthScreen from "./AuthScreen.jsx";
+import ConsultationHistory from "./ConsultationHistory.jsx";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000"
@@ -7,6 +9,8 @@ const DEFAULT_QUESTION = "¿Qué productos debería reabastecer?";
 
 export default function App() {
   const fileInput = useRef(null);
+  const [authUser, setAuthUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [clienteId, setClienteId] = useState("demo");
   const [fileName, setFileName] = useState("");
   const [inventory, setInventory] = useState([]);
@@ -15,24 +19,101 @@ export default function App() {
   const [error, setError] = useState("");
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [consultations, setConsultations] = useState([]);
+  const [consultationId, setConsultationId] = useState(null);
+  const [feedback, setFeedback] = useState({});
+  const [feedbackNotice, setFeedbackNotice] = useState("");
+  const [isSavingFeedback, setIsSavingFeedback] = useState(false);
   const [apiOnline, setApiOnline] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE_URL}/respuesta`)
-      .then((response) => {
-        if (!response.ok) {
+    async function restoreSession() {
+      try {
+        const healthResponse = await fetch(`${API_BASE_URL}/health`);
+        if (!healthResponse.ok) {
           throw new Error("Backend no disponible");
         }
         if (active) setApiOnline(true);
-      })
-      .catch(() => {
+
+        const response = await fetch(`${API_BASE_URL}/auth/me`, {
+          credentials: "include",
+        });
+        if (response.ok) {
+          const payload = await response.json();
+          if (active) setAuthUser(payload.user);
+        } else if (response.status !== 401) {
+          throw new Error("No se pudo restaurar la sesión.");
+        }
+      } catch {
         if (active) setApiOnline(false);
-      });
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    }
+    restoreSession();
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!authUser) {
+      setConsultations([]);
+      return;
+    }
+    let active = true;
+    fetch(`${API_BASE_URL}/consultas`, { credentials: "include" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          if (active) setAuthUser(null);
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(payload.error || "No se pudo cargar el historial.");
+        }
+        if (active) setConsultations(payload.consultas);
+      })
+      .catch((reason) => {
+        if (active) setError(reason.message || "No se pudo cargar el historial.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [authUser?.id]);
+
+  async function refreshConsultations() {
+    const response = await fetch(`${API_BASE_URL}/consultas`, {
+      credentials: "include",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.error || "No se pudo actualizar el historial.");
+    }
+    setConsultations(payload.consultas);
+  }
+
+  async function logout() {
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("No se pudo cerrar la sesión. Inténtalo de nuevo.");
+      }
+      setAuthUser(null);
+      setInventory([]);
+      setFileName("");
+      setAnswer("");
+      setConsultationId(null);
+      setFeedback({});
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo cerrar la sesión.");
+    }
+  }
 
   async function handleFile(file) {
     if (!file) return;
@@ -44,6 +125,7 @@ export default function App() {
       formData.append("archivo", file);
       const response = await fetch(`${API_BASE_URL}/inventario/validar`, {
         method: "POST",
+        credentials: "include",
         body: formData,
       });
       const payload = await response.json().catch(() => ({}));
@@ -52,6 +134,9 @@ export default function App() {
       }
       setInventory(payload.inventario);
       setFileName(file.name);
+      setConsultationId(null);
+      setFeedback({});
+      setFeedbackNotice("");
       setApiOnline(true);
     } catch (reason) {
       setInventory([]);
@@ -86,6 +171,9 @@ export default function App() {
     setAnswer("");
     setError("");
     if (fileInput.current) fileInput.current.value = "";
+    setConsultationId(null);
+    setFeedback({});
+    setFeedbackNotice("");
   }
 
   async function submitQuestion(event) {
@@ -111,6 +199,7 @@ export default function App() {
         `${API_BASE_URL}/preguntar/${encodeURIComponent(clienteId.trim())}`,
         {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             pregunta: question.trim(),
@@ -123,7 +212,19 @@ export default function App() {
         throw new Error(payload.error || `Error del servidor (${response.status}).`);
       }
       setAnswer(payload.respuesta || "El agente no devolvió una respuesta.");
+      setConsultationId(payload.consulta_id);
+      setFeedback({});
+      setFeedbackNotice("");
       setApiOnline(true);
+      try {
+        await refreshConsultations();
+      } catch (reason) {
+        setError(
+          `Consulta realizada, pero no se pudo actualizar el historial: ${
+            reason instanceof Error ? reason.message : "error desconocido."
+          }`,
+        );
+      }
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -136,9 +237,102 @@ export default function App() {
     }
   }
 
+  function updateFeedback(index, decision, item) {
+    setFeedback((previous) => ({
+      ...previous,
+      [index]: {
+        decision,
+        quantity: decision === "yes"
+          ? previous[index]?.quantity ||
+            String(Math.max(
+              1,
+              Math.floor(item.ventas_ultimos_7_dias * 2.4) - item.stock_actual,
+            ))
+          : "",
+      },
+    }));
+    setFeedbackNotice("");
+  }
+
+  async function saveFeedback(event) {
+    event.preventDefault();
+    const items = Object.entries(feedback)
+      .filter(([, value]) => value.decision)
+      .map(([index, value]) => ({
+        index: Number(index),
+        should_restock: value.decision === "yes",
+        cantidad_reponer: value.decision === "yes"
+          ? Number(value.quantity)
+          : 0,
+      }));
+    if (!items.length) {
+      setFeedbackNotice("Marca al menos una decisión antes de guardar.");
+      return;
+    }
+    if (items.some((item) =>
+      item.should_restock &&
+      (!Number.isInteger(item.cantidad_reponer) || item.cantidad_reponer < 1)
+    )) {
+      setFeedbackNotice("Ingresa una cantidad válida para cada reposición.");
+      return;
+    }
+
+    setIsSavingFeedback(true);
+    setFeedbackNotice("");
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/consultas/${consultationId}/feedback`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items }),
+        },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.error || `Error del servidor (${response.status}).`);
+      }
+      setFeedbackNotice(
+        payload.model_trained
+          ? `Feedback guardado. El modelo aprendió tus decisiones${payload.quantity_model_trained ? " y cantidades" : ""} con ${payload.feedback_count} ejemplos.`
+          : `Feedback guardado (${payload.feedback_count}/${payload.training_threshold}). El modelo se entrena al reunir suficientes decisiones de ambos tipos.`,
+      );
+      const userResponse = await fetch(`${API_BASE_URL}/auth/me`, {
+        credentials: "include",
+      });
+      if (userResponse.ok) {
+        const userPayload = await userResponse.json();
+        setAuthUser(userPayload.user);
+      }
+    } catch (reason) {
+      setFeedbackNotice(
+        reason instanceof Error ? reason.message : "No se pudo guardar el feedback.",
+      );
+    } finally {
+      setIsSavingFeedback(false);
+    }
+  }
+
   const suggestedCount = inventory.filter(
     (item) => item.stock_actual < item.ventas_ultimos_7_dias,
   ).length;
+
+  if (authLoading) {
+    return (
+      <main className="auth-page">
+        <p className="auth-loading">Conectando con AgenteAI…</p>
+      </main>
+    );
+  }
+  if (!authUser) {
+    return (
+      <AuthScreen
+        apiOnline={apiOnline}
+        onAuthenticated={setAuthUser}
+      />
+    );
+  }
 
   return (
     <main className="app-shell">
@@ -147,9 +341,20 @@ export default function App() {
           <span className="brand-mark">A</span>
           <span>Agente<span className="brand-accent">AI</span></span>
         </a>
-        <div className={`connection ${apiOnline ? "online" : "offline"}`}>
-          <span className="connection-dot" />
-          {apiOnline ? "Backend conectado" : "Backend desconectado"}
+        <div className="account-actions">
+          <div className={`connection ${apiOnline ? "online" : "offline"}`}>
+            <span className="connection-dot" />
+            {apiOnline ? "Backend conectado" : "Backend desconectado"}
+          </div>
+          <span className="account-name">{authUser.username}</span>
+          <span className={`model-status ${authUser.model_trained ? "trained" : ""}`}>
+            {authUser.model_trained
+              ? "Modelo personal"
+              : `${authUser.feedback_count}/20 feedback`}
+          </span>
+          <button className="logout-button" type="button" onClick={logout}>
+            Salir
+          </button>
         </div>
       </header>
 
@@ -343,6 +548,64 @@ export default function App() {
             </div>
           )}
 
+          {answer && consultationId && (
+            <form className="feedback-panel" onSubmit={saveFeedback}>
+              <div className="feedback-heading">
+                <div>
+                  <strong>¿Qué hiciste con estos productos?</strong>
+                  <span>Tu decisión ayuda a personalizar el modelo.</span>
+                </div>
+              </div>
+              <div className="feedback-list">
+                {inventory.map((item, index) => (
+                  <div className="feedback-row" key={`${item.producto}-${index}`}>
+                    <div className="feedback-product">
+                      <strong>{item.producto}</strong>
+                      <span>
+                        Stock {item.stock_actual} · Ventas {item.ventas_ultimos_7_dias}
+                      </span>
+                    </div>
+                    <select
+                      aria-label={`Decisión para ${item.producto}`}
+                      value={feedback[index]?.decision || ""}
+                      onChange={(event) =>
+                        updateFeedback(index, event.target.value, item)
+                      }
+                    >
+                      <option value="">Sin decisión</option>
+                      <option value="yes">Voy a reponer</option>
+                      <option value="no">No voy a reponer</option>
+                    </select>
+                    {feedback[index]?.decision === "yes" && (
+                      <input
+                        aria-label={`Cantidad para ${item.producto}`}
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={feedback[index].quantity}
+                        onChange={(event) =>
+                          setFeedback((previous) => ({
+                            ...previous,
+                            [index]: {
+                              ...previous[index],
+                              quantity: event.target.value,
+                            },
+                          }))
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="feedback-footer">
+                {feedbackNotice && <span role="status">{feedbackNotice}</span>}
+                <button className="text-button" type="submit" disabled={isSavingFeedback}>
+                  {isSavingFeedback ? "Guardando…" : "Guardar decisiones"}
+                </button>
+              </div>
+            </form>
+          )}
+
           {!answer && !error && (
             <div className="empty-answer">
               <span className="empty-spark">✦</span>
@@ -352,6 +615,8 @@ export default function App() {
           )}
         </section>
       </div>
+
+      <ConsultationHistory consultations={consultations} />
 
       <footer className="footer">
         <span>AGENTEAI <span>·</span> GESTIÓN INTELIGENTE DE STOCK</span>
