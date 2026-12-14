@@ -3,7 +3,7 @@ import AuthScreen from "./AuthScreen.jsx";
 import ConsultationHistory from "./ConsultationHistory.jsx";
 
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000"
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
 ).replace(/\/+$/, "");
 const DEMO_ENABLED = import.meta.env.VITE_DEMO_MODE === "true";
 const DEFAULT_QUESTION = "¿Qué productos debería reabastecer?";
