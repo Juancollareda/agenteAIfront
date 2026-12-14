@@ -34,9 +34,9 @@ de cambiarlo. Al clonar el proyecto, crea `.env` desde `.env.example` si aún no
 existe.
 
 El backend también usa un `.env` propio, creado desde su `.env.example`.
-Configura allí `FRONTEND_ORIGIN` con el origen exacto del frontend (sin una ruta
-final) y conserva `GEMINI_API_KEY` y `FLASK_SECRET_KEY` como secretos. En
-hosting HTTPS, usa
+Configura allí `FRONTEND_ORIGIN` con uno o más orígenes exactos separados por
+comas (sin rutas finales) y conserva `GEMINI_API_KEY` y `FLASK_SECRET_KEY` como
+secretos. En hosting HTTPS, usa
 `SESSION_COOKIE_SECURE=true`. Si frontend y backend están en sitios distintos,
 configura además `SESSION_COOKIE_SAMESITE=None`; para desarrollo local, deja los
 valores predeterminados (`Lax` y `false`). No subas ninguno de los archivos
