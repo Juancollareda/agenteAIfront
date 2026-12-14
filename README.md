@@ -12,6 +12,7 @@ Frontend independiente en React + Vite para consultar el backend Flask de Agente
 Primero inicia el backend desde la carpeta `AgentAI`:
 
 ```powershell
+Copy-Item .env.example .env # solo si todavía no existe .env
 python -m pip install -r requirements.txt
 python stockAiServ.py
 ```
@@ -19,14 +20,27 @@ python stockAiServ.py
 Luego, desde esta carpeta `AgenteAI front`, inicia el frontend:
 
 ```powershell
+Copy-Item .env.example .env # solo si todavía no existe .env
 npm install
 npm run dev
 ```
 
 Abre la URL que imprime Vite, normalmente `http://127.0.0.1:5173`.
 
-Si el backend está en otra dirección, copia `.env.example` a `.env` y configura
-`VITE_API_BASE_URL`. El archivo `.env` está excluido de Git.
+El frontend tiene su propio `.env` (excluido de Git). Cambia
+`VITE_API_BASE_URL` por la URL pública del backend al desplegar. Vite incorpora
+este valor en el build, así que hay que volver a ejecutar `npm run build` después
+de cambiarlo. Al clonar el proyecto, crea `.env` desde `.env.example` si aún no
+existe.
+
+El backend también usa un `.env` propio, creado desde su `.env.example`.
+Configura allí `FRONTEND_ORIGIN` con el origen exacto del frontend (sin una ruta
+final) y conserva `GEMINI_API_KEY` y `FLASK_SECRET_KEY` como secretos. En
+hosting HTTPS, usa
+`SESSION_COOKIE_SECURE=true`. Si frontend y backend están en sitios distintos,
+configura además `SESSION_COOKIE_SAMESITE=None`; para desarrollo local, deja los
+valores predeterminados (`Lax` y `false`). No subas ninguno de los archivos
+`.env` a Git.
 
 ## Formato del inventario
 
@@ -55,3 +69,24 @@ entrena con las respuestas de Gemini.
 Este acceso es un prototipo local, no un sistema listo para producción. Configura
 `FLASK_SECRET_KEY` en el `.env` del backend y no reutilices contraseñas
 importantes.
+
+### Perfiles sintéticos para una demo
+
+En los `.env` locales activa `DEMO_MODE=true` en el backend y
+`VITE_DEMO_MODE=true` en el frontend. El login muestra un botón que genera las
+cuentas y sus modelos:
+
+```powershell
+npm run dev
+```
+
+El botón llama al endpoint `POST /demo/seed`. Se crean tres cuentas aisladas
+(`demo_anticipado`, `demo_equilibrado` y `demo_conservador`), todas con
+contraseña `demo1234`, cada una con 400 decisiones sintéticas y su propio modelo
+entrenado. Si una cuenta ya existe, se omite sin modificarla. También puedes
+ejecutar `python -m stock_ai.demo_seed` desde la raíz del backend.
+
+El endpoint es público mientras `DEMO_MODE=true`. En Render, activa también
+`VITE_DEMO_MODE=true` para mostrar el botón y desactiva ambos valores al
+terminar la presentación. No habilites este generador en un entorno con datos
+reales.

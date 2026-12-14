@@ -218,6 +218,12 @@ textarea::placeholder, input::placeholder { color: #a4ada7; }
 .auth-submit { margin-top: 21px; }
 .auth-switch { margin: 18px 0 0; color: #77827a; font-size: 11px; text-align: center; }
 .auth-switch button { padding: 0; border: 0; background: transparent; color: var(--green); font-size: inherit; font-weight: 700; }
+.demo-accounts { margin-top: 20px; padding: 13px; border: 1px solid #e5eee7; border-radius: 9px; background: #f8fbf8; }
+.demo-accounts > p { margin: 0 0 9px; color: #66766b; font-size: 10px; text-align: center; }
+.demo-generate-button { display: block; width: 100%; padding: 9px; border: 1px solid #cfe0d3; border-radius: 7px; background: #fff; color: #326b47; font-size: 10px; font-weight: 700; }
+.demo-generate-button:hover:not(:disabled) { background: #edf6ef; }
+.demo-generate-button:disabled { opacity: .6; cursor: wait; }
+.demo-accounts ul { display: grid; gap: 5px; margin: 10px 0 0; padding-left: 17px; color: #587362; font-size: 9px; }
 .auth-disclaimer { margin: 22px 0 0; color: #929b95; font-size: 9px; line-height: 1.6; text-align: center; }
 .auth-loading { margin-top: 35vh; color: #77827a; font-size: 13px; text-align: center; }
 

@@ -4,12 +4,18 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000"
 ).replace(/\/+$/, "");
 
-export default function AuthScreen({ apiOnline, onAuthenticated }) {
+export default function AuthScreen({
+  apiOnline,
+  demoEnabled,
+  onAuthenticated,
+}) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState([]);
+  const [isGeneratingDemo, setIsGeneratingDemo] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
@@ -31,6 +37,29 @@ export default function AuthScreen({ apiOnline, onAuthenticated }) {
       setError(reason instanceof Error ? reason.message : "No se pudo iniciar sesión.");
     } finally {
       setIsSending(false);
+    }
+  }
+
+  async function generateDemoAccounts() {
+    setError("");
+    setIsGeneratingDemo(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/demo/seed`, {
+        method: "POST",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.error || `Error del servidor (${response.status}).`);
+      }
+      setDemoAccounts(payload.accounts);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "No se pudieron generar los usuarios demo.",
+      );
+    } finally {
+      setIsGeneratingDemo(false);
     }
   }
 
@@ -106,6 +135,30 @@ export default function AuthScreen({ apiOnline, onAuthenticated }) {
             {isRegister ? "Inicia sesión" : "Crea una cuenta"}
           </button>
         </p>
+        {demoEnabled && (
+          <section className="demo-accounts">
+            <p>¿Solo quieres probar? Genera perfiles de demostración.</p>
+            <button
+              className="demo-generate-button"
+              type="button"
+              onClick={generateDemoAccounts}
+              disabled={!apiOnline || isGeneratingDemo}
+            >
+              {isGeneratingDemo ? "Preparando modelos…" : "Generar usuarios demo"}
+            </button>
+            {demoAccounts.length > 0 && (
+              <ul>
+                {demoAccounts.map((account) => (
+                  <li key={account.username}>
+                    {account.status === "conflict"
+                      ? `${account.username}: ya existe con otra contraseña`
+                      : `${account.username} / ${account.password}`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <p className="auth-disclaimer">
           Prototipo local: usa credenciales de prueba y no reutilices contraseñas
           importantes.
