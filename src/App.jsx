@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AuthScreen from "./AuthScreen.jsx";
 import ConsultationHistory from "./ConsultationHistory.jsx";
+import InventoryCharts from "./InventoryCharts.jsx";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
@@ -491,6 +492,8 @@ export default function App() {
               )}
             </div>
           )}
+
+          {inventory.length > 0 && <InventoryCharts inventory={inventory} />}
         </section>
 
         <section className="panel agent-panel">
