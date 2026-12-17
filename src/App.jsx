@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AuthScreen from "./AuthScreen.jsx";
 import ConsultationHistory from "./ConsultationHistory.jsx";
+import DecisionHistory from "./DecisionHistory.jsx";
 import InventoryCharts from "./InventoryCharts.jsx";
 
 const API_BASE_URL = (
@@ -18,10 +19,20 @@ export default function App() {
   const [inventory, setInventory] = useState([]);
   const [question, setQuestion] = useState(DEFAULT_QUESTION);
   const [answer, setAnswer] = useState("");
+  const [modelAnalysis, setModelAnalysis] = useState(null);
   const [error, setError] = useState("");
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [consultations, setConsultations] = useState([]);
+  const [decisions, setDecisions] = useState([]);
+  const [decisionTotal, setDecisionTotal] = useState(0);
+  const [decisionSearch, setDecisionSearch] = useState("");
+  const [decisionQuery, setDecisionQuery] = useState("");
+  const [decisionFilter, setDecisionFilter] = useState("all");
+  const [decisionOffset, setDecisionOffset] = useState(0);
+  const [decisionRefresh, setDecisionRefresh] = useState(0);
+  const [isLoadingDecisions, setIsLoadingDecisions] = useState(false);
+  const [isDecisionHistoryOpen, setIsDecisionHistoryOpen] = useState(false);
   const [consultationId, setConsultationId] = useState(null);
   const [feedback, setFeedback] = useState({});
   const [feedbackNotice, setFeedbackNotice] = useState("");
@@ -85,6 +96,74 @@ export default function App() {
     };
   }, [authUser?.id]);
 
+  useEffect(() => {
+    const timeout = window.setTimeout(
+      () => setDecisionQuery(decisionSearch.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [decisionSearch]);
+
+  useEffect(() => {
+    if (!authUser) {
+      setDecisions([]);
+      setDecisionTotal(0);
+      setIsDecisionHistoryOpen(false);
+      return;
+    }
+    if (!isDecisionHistoryOpen) return;
+    let active = true;
+    const params = new URLSearchParams({
+      decision: decisionFilter,
+      offset: String(decisionOffset),
+    });
+    if (decisionQuery) params.set("q", decisionQuery);
+
+    async function loadDecisions() {
+      setIsLoadingDecisions(true);
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/decisiones?${params.toString()}`,
+          { credentials: "include" },
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          if (active) setAuthUser(null);
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(payload.error || "No se pudo cargar el historial de decisiones.");
+        }
+        if (active) {
+          setDecisions((current) =>
+            decisionOffset === 0
+              ? payload.decisiones
+              : [...current, ...payload.decisiones],
+          );
+          setDecisionTotal(payload.total);
+        }
+      } catch (reason) {
+        if (active) {
+          setError(reason.message || "No se pudo cargar el historial de decisiones.");
+        }
+      } finally {
+        if (active) setIsLoadingDecisions(false);
+      }
+    }
+
+    loadDecisions();
+    return () => {
+      active = false;
+    };
+  }, [
+    authUser?.id,
+    decisionFilter,
+    isDecisionHistoryOpen,
+    decisionOffset,
+    decisionQuery,
+    decisionRefresh,
+  ]);
+
   async function refreshConsultations() {
     const response = await fetch(`${API_BASE_URL}/consultas`, {
       credentials: "include",
@@ -94,6 +173,25 @@ export default function App() {
       throw new Error(payload.error || "No se pudo actualizar el historial.");
     }
     setConsultations(payload.consultas);
+  }
+
+  function refreshDecisions() {
+    setDecisionOffset(0);
+    setDecisionRefresh((current) => current + 1);
+  }
+
+  function toggleDecisionHistory(open) {
+    setIsDecisionHistoryOpen(open);
+  }
+
+  function updateDecisionSearch(value) {
+    setDecisionSearch(value);
+    setDecisionOffset(0);
+  }
+
+  function updateDecisionFilter(value) {
+    setDecisionFilter(value);
+    setDecisionOffset(0);
   }
 
   async function logout() {
@@ -107,9 +205,11 @@ export default function App() {
         throw new Error("No se pudo cerrar la sesión. Inténtalo de nuevo.");
       }
       setAuthUser(null);
+      setIsDecisionHistoryOpen(false);
       setInventory([]);
       setFileName("");
       setAnswer("");
+      setModelAnalysis(null);
       setConsultationId(null);
       setFeedback({});
     } catch (reason) {
@@ -121,6 +221,7 @@ export default function App() {
     if (!file) return;
     setError("");
     setAnswer("");
+    setModelAnalysis(null);
     setIsLoadingFile(true);
     try {
       const formData = new FormData();
@@ -171,6 +272,7 @@ export default function App() {
     setInventory([]);
     setFileName("");
     setAnswer("");
+    setModelAnalysis(null);
     setError("");
     if (fileInput.current) fileInput.current.value = "";
     setConsultationId(null);
@@ -182,6 +284,7 @@ export default function App() {
     event.preventDefault();
     setError("");
     setAnswer("");
+    setModelAnalysis(null);
     if (!inventory.length) {
       setError("Primero carga un inventario CSV o XLSX.");
       return;
@@ -214,6 +317,7 @@ export default function App() {
         throw new Error(payload.error || `Error del servidor (${response.status}).`);
       }
       setAnswer(payload.respuesta || "El agente no devolvió una respuesta.");
+      setModelAnalysis(payload.analisis_modelo);
       setConsultationId(payload.consulta_id);
       setFeedback({});
       setFeedbackNotice("");
@@ -307,6 +411,7 @@ export default function App() {
         const userPayload = await userResponse.json();
         setAuthUser(userPayload.user);
       }
+      refreshDecisions();
     } catch (reason) {
       setFeedbackNotice(
         reason instanceof Error ? reason.message : "No se pudo guardar el feedback.",
@@ -349,10 +454,44 @@ export default function App() {
             <span className="connection-dot" />
             {apiOnline ? "Backend conectado" : "Backend desconectado"}
           </div>
-          <span className="account-name">{authUser.username}</span>
+          <details className="account-details">
+            <summary className="account-name">
+              {authUser.username}
+              <span aria-hidden="true">⌄</span>
+            </summary>
+            <div className="account-details-panel">
+              <strong className="account-details-title">Tu modelo</strong>
+              {authUser.model_trained ? (
+                <>
+                  <div className="account-model-row">
+                    <span>Reposición</span>
+                    <strong>Random Forest · clasificación</strong>
+                  </div>
+                  <div className="account-model-row">
+                    <span>Cantidad</span>
+                    <strong>
+                      {authUser.quantity_model_trained
+                        ? "Random Forest · regresión"
+                        : "Cálculo estándar"}
+                    </strong>
+                  </div>
+                  <div className="account-model-row">
+                    <span>Datos de entrenamiento</span>
+                    <strong>{authUser.feedback_count} decisiones</strong>
+                  </div>
+                </>
+              ) : (
+                <p className="account-model-empty">
+                  Aún no hay un modelo personal. Se entrena al reunir al menos
+                  20 decisiones con ejemplos de ambos tipos.
+                  <span>{authUser.feedback_count} decisiones guardadas.</span>
+                </p>
+              )}
+            </div>
+          </details>
           <span className={`model-status ${authUser.model_trained ? "trained" : ""}`}>
             {authUser.model_trained
-              ? "Modelo personal"
+              ? `Modelo entrenado · ${authUser.feedback_count} decisiones`
               : `${authUser.feedback_count}/20 feedback`}
           </span>
           <button className="logout-button" type="button" onClick={logout}>
@@ -553,6 +692,61 @@ export default function App() {
             </div>
           )}
 
+          {modelAnalysis && (
+            <section className="model-insight" aria-label="Resultado del modelo">
+              <div className="model-insight-heading">
+                <div>
+                  <p className="eyebrow">RESULTADO DEL MODELO</p>
+                  <h3>Recomendación de inventario</h3>
+                  <span>
+                    {modelAnalysis.modelo === "personal"
+                      ? "Basada en tu Random Forest personal."
+                      : "Regla base: stock actual frente a ventas semanales."}
+                  </span>
+                </div>
+                <div className="model-insight-count">
+                  <strong>{modelAnalysis.recomendaciones.length}</strong>
+                  <span>para reponer</span>
+                </div>
+              </div>
+              <p className="model-insight-summary">
+                Analizó {modelAnalysis.productos_analizados} productos y sugiere
+                las siguientes cantidades:
+              </p>
+              {modelAnalysis.recomendaciones.length > 0 ? (
+                <div className="model-insight-table-wrap">
+                  <table className="model-insight-table">
+                    <thead>
+                      <tr>
+                        <th>Producto</th>
+                        <th>Stock</th>
+                        <th>Ventas / 7 días</th>
+                        <th>Sugerencia</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {modelAnalysis.recomendaciones.map((item, index) => (
+                        <tr key={`${item.producto}-${index}`}>
+                          <td>{item.producto}</td>
+                          <td>{item.stock_actual}</td>
+                          <td>{item.ventas_ultimos_7_dias}</td>
+                          <td><strong>{item.cantidad_reponer} unidades</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="model-insight-empty">
+                  El análisis no encontró productos para reponer.
+                </p>
+              )}
+              <p className="model-insight-note">
+                Usa las cantidades como recomendación y confirma tu decisión en el feedback.
+              </p>
+            </section>
+          )}
+
           {answer && consultationId && (
             <form className="feedback-panel" onSubmit={saveFeedback}>
               <div className="feedback-heading">
@@ -622,6 +816,18 @@ export default function App() {
       </div>
 
       <ConsultationHistory consultations={consultations} />
+      <DecisionHistory
+        decisions={decisions}
+        total={decisionTotal}
+        isOpen={isDecisionHistoryOpen}
+        search={decisionSearch}
+        filter={decisionFilter}
+        isLoading={isLoadingDecisions}
+        onToggle={toggleDecisionHistory}
+        onSearchChange={updateDecisionSearch}
+        onFilterChange={updateDecisionFilter}
+        onLoadMore={() => setDecisionOffset(decisions.length)}
+      />
 
       <footer className="footer">
         <span>AGENTEAI <span>·</span> GESTIÓN INTELIGENTE DE STOCK</span>

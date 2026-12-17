@@ -208,6 +208,23 @@ textarea::placeholder, input::placeholder { color: #a4ada7; }
 .answer-heading { display: flex; align-items: center; gap: 7px; color: #37694a; font-size: 11px; }
 .answer-spark { color: #61a377; font-size: 15px; }
 .answer-card p { margin: 10px 0 0; color: #47574c; font-size: 12px; line-height: 1.7; white-space: pre-wrap; }
+.model-insight { margin-top: 14px; padding: 14px; border: 1px solid #dfece2; border-radius: 11px; background: #fff; }
+.model-insight-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.model-insight-heading .eyebrow { margin-bottom: 4px; color: #6c9277; font-size: 8px; }
+.model-insight-heading h3 { margin: 0; color: #344a3a; font-family: Manrope, sans-serif; font-size: 14px; }
+.model-insight-heading > div:first-child > span, .model-insight-summary, .model-insight-note, .model-insight-empty { color: #78877c; font-size: 9px; line-height: 1.5; }
+.model-insight-heading > div:first-child > span { display: block; margin-top: 4px; }
+.model-insight-count { display: flex; min-width: 62px; flex-direction: column; align-items: center; padding: 7px; border-radius: 8px; background: #eaf4ec; color: #28714a; }
+.model-insight-count strong { font-family: Manrope, sans-serif; font-size: 17px; }
+.model-insight-count span { font-size: 8px; }
+.model-insight-summary { margin: 12px 0 7px; }
+.model-insight-table-wrap { max-height: 250px; overflow: auto; border: 1px solid #edf1ed; border-radius: 8px; }
+.model-insight-table { min-width: 390px; }
+.model-insight-table th, .model-insight-table td { padding: 8px; font-size: 9px; }
+.model-insight-table th { position: sticky; top: 0; z-index: 1; }
+.model-insight-table td strong { color: #28714a; }
+.model-insight-empty { margin: 0; padding: 12px; border-radius: 8px; background: #f7faf7; }
+.model-insight-note { margin: 9px 0 0; }
 .message { display: flex; gap: 8px; align-items: center; margin-top: 15px; padding: 11px; border-radius: 8px; font-size: 11px; line-height: 1.5; }
 .error-message { border: 1px solid #f0d9d4; background: #fff8f6; color: #9b5145; }
 .error-message span { display: grid; width: 16px; height: 16px; flex: 0 0 16px; place-items: center; border-radius: 50%; background: #f5e1dc; font-size: 10px; font-weight: 700; }
@@ -263,7 +280,17 @@ textarea::placeholder, input::placeholder { color: #a4ada7; }
 .auth-loading { margin-top: 35vh; color: #77827a; font-size: 13px; text-align: center; }
 
 .account-actions { display: flex; align-items: center; gap: 14px; }
-.account-name { color: #35493c; font-size: 11px; font-weight: 700; }
+.account-details { position: relative; }
+.account-name { display: inline-flex; align-items: center; gap: 5px; color: #35493c; font-size: 11px; font-weight: 700; cursor: pointer; list-style: none; }
+.account-name::-webkit-details-marker { display: none; }
+.account-name span { color: #849087; font-size: 12px; }
+.account-details-panel { position: absolute; z-index: 5; top: calc(100% + 12px); right: 0; width: min(290px, calc(100vw - 32px)); padding: 15px; border: 1px solid #e3ebe4; border-radius: 11px; background: #fff; box-shadow: 0 12px 30px rgba(31, 57, 42, .14); }
+.account-details-title { display: block; margin-bottom: 11px; color: #2e4e38; font-size: 12px; }
+.account-model-row { display: flex; flex-direction: column; gap: 3px; padding: 9px 0; border-top: 1px solid #edf1ed; }
+.account-model-row span, .account-model-empty { color: #7b887e; font-size: 9px; }
+.account-model-row strong { color: #3e5846; font-size: 10px; }
+.account-model-empty { margin: 0; line-height: 1.6; }
+.account-model-empty span { display: block; margin-top: 7px; color: #53665a; font-weight: 700; }
 .model-status { padding: 5px 8px; border-radius: 20px; background: #f0f3f0; color: #7d8981; font-size: 9px; }
 .model-status.trained { background: #e8f4ec; color: #28714a; }
 .logout-button { padding: 7px 10px; border: 1px solid #e3e9e4; border-radius: 7px; background: #fff; color: #68756c; font-size: 10px; }
@@ -294,11 +321,43 @@ textarea::placeholder, input::placeholder { color: #a4ada7; }
 .history-question { overflow: hidden; color: #405047; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .history-date { flex: 0 0 auto; color: #929b95; font-size: 8px; }
 .history-item > p { margin: 12px 0 2px; color: #66746a; font-size: 10px; line-height: 1.7; white-space: pre-wrap; }
+.decision-history-panel { margin: 0 0 28px; }
+.decision-history-toggle { display: flex; width: 100%; align-items: center; gap: 13px; padding: 0; border: 0; background: transparent; text-align: left; }
+.decision-heading-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.decision-eyebrow { color: #8d9991; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
+.decision-heading-title { color: #17211d; font-family: Manrope, sans-serif; font-size: 19px; font-weight: 700; letter-spacing: -.5px; }
+.decision-toggle-label { flex: 0 0 auto; color: #5b7762; font-size: 9px; font-weight: 600; }
+.decision-toggle-icon { display: grid; width: 25px; height: 25px; flex: 0 0 25px; place-items: center; border: 1px solid #e3ebe4; border-radius: 50%; color: #477352; font-size: 15px; }
+.decision-history-content { margin-top: 15px; padding-top: 13px; border-top: 1px solid #edf1ed; }
+.decision-result-count { margin: 0 0 9px; color: #7b887e; font-size: 9px; }
+.decision-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 9px; margin-bottom: 11px; }
+.decision-toolbar input, .decision-toolbar select { width: 100%; min-width: 0; height: 37px; padding: 0 10px; border: 1px solid #e1e8e2; border-radius: 8px; outline: none; background: #fff; color: #536057; font-size: 10px; }
+.decision-toolbar input:focus, .decision-toolbar select:focus { border-color: #6ea889; box-shadow: 0 0 0 3px rgba(55, 134, 91, .08); }
+.decision-toolbar input::placeholder { color: #a4ada7; }
+.decision-loading { margin: -4px 0 8px; color: #87928a; font-size: 9px; }
+.decision-list { display: grid; gap: 8px; }
+.decision-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 13px; border: 1px solid #edf0ed; border-radius: 9px; background: #fcfdfc; }
+.decision-main { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.decision-main strong { overflow: hidden; color: #405047; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.decision-main span, .decision-result time { color: #89948d; font-size: 8px; }
+.decision-question { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decision-result { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 4px; }
+.decision-result > strong { color: #28714a; font-size: 9px; }
+.decision-badge { padding: 4px 7px; border-radius: 20px; font-size: 8px; font-weight: 700; }
+.decision-badge.restock { background: #e8f4ec; color: #28714a; }
+.decision-badge.no-restock { background: #f0f3f0; color: #69766d; }
+.decision-load-more { display: block; margin: 12px auto 0; padding: 8px 13px; border: 1px solid #dfe9e1; border-radius: 7px; background: #fff; color: #326b47; font-size: 9px; font-weight: 700; }
+.decision-load-more:hover:not(:disabled) { background: #f3f8f3; }
+.decision-load-more:disabled { opacity: .6; cursor: wait; }
 
 @media (max-width: 760px) {
   .account-actions { gap: 8px; }
   .account-actions .connection { display: none; }
   .history-item summary { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .decision-item { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .decision-result { align-items: flex-start; }
+  .decision-heading-title { font-size: 16px; }
+  .decision-toggle-label { max-width: 92px; text-align: right; }
 }
 
 @media (max-width: 480px) {
@@ -314,4 +373,9 @@ textarea::placeholder, input::placeholder { color: #a4ada7; }
   .chart-legend li { font-size: 8px; }
   .chart-heading { align-items: flex-start; }
   .chart-switch button { padding: 5px; }
+  .decision-toolbar { grid-template-columns: 1fr; }
+  .decision-history-toggle { gap: 8px; }
+  .decision-heading-title { font-size: 14px; }
+  .decision-eyebrow { font-size: 8px; letter-spacing: .8px; }
+  .decision-toggle-label { max-width: 72px; font-size: 8px; }
 }
