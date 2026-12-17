@@ -152,7 +152,9 @@ export default function AuthScreen({
                   <li key={account.username}>
                     {account.status === "conflict"
                       ? `${account.username}: ya existe con otra contraseña`
-                      : `${account.username} / ${account.password}`}
+                      : `${account.username} / ${account.password} · ${
+                        account.plan === "premium" ? "Premium" : "Freemium"
+                      }`}
                   </li>
                 ))}
               </ul>

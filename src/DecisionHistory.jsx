@@ -8,6 +8,7 @@ function formatDate(value) {
 export default function DecisionHistory({
   decisions,
   total,
+  isPremium,
   isOpen,
   search,
   filter,
@@ -49,25 +50,32 @@ export default function DecisionHistory({
             ? "Cargando historial…"
             : `Mostrando ${decisions.length} de ${total} decisiones`}
         </p>
-        <div className="decision-toolbar">
-          <input
-            type="search"
-            value={search}
-            maxLength={100}
-            placeholder="Buscar producto o consulta"
-            aria-label="Buscar en el historial de decisiones"
-            onChange={(event) => onSearchChange(event.target.value)}
-          />
-          <select
-            value={filter}
-            aria-label="Filtrar por decisión"
-            onChange={(event) => onFilterChange(event.target.value)}
-          >
-            <option value="all">Todas las decisiones</option>
-            <option value="reponer">Reponer</option>
-            <option value="no_reponer">No reponer</option>
-          </select>
-        </div>
+        {isPremium ? (
+          <div className="decision-toolbar">
+            <input
+              type="search"
+              value={search}
+              maxLength={100}
+              placeholder="Buscar producto o consulta"
+              aria-label="Buscar en el historial de decisiones"
+              onChange={(event) => onSearchChange(event.target.value)}
+            />
+            <select
+              value={filter}
+              aria-label="Filtrar por decisión"
+              onChange={(event) => onFilterChange(event.target.value)}
+            >
+              <option value="all">Todas las decisiones</option>
+              <option value="reponer">Reponer</option>
+              <option value="no_reponer">No reponer</option>
+            </select>
+          </div>
+        ) : (
+          <div className="decision-premium-prompt">
+            <strong>Funciones Premium</strong>
+            <span>Busca, filtra y consulta el historial completo con Premium.</span>
+          </div>
+        )}
         {isLoading && decisions.length > 0 && (
           <p className="decision-loading" role="status">Actualizando resultados…</p>
         )}
@@ -110,7 +118,7 @@ export default function DecisionHistory({
                 </article>
               ))}
             </div>
-            {decisions.length < total && (
+            {isPremium && decisions.length < total && (
               <button
                 className="decision-load-more"
                 type="button"

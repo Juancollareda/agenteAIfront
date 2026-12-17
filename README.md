@@ -83,8 +83,14 @@ npm run dev
 El botón llama al endpoint `POST /demo/seed`. Se crean tres cuentas aisladas
 (`demo_anticipado`, `demo_equilibrado` y `demo_conservador`), todas con
 contraseña `demo1234`, cada una con 400 decisiones sintéticas y su propio modelo
-entrenado. Si una cuenta ya existe, se omite sin modificarla. También puedes
-ejecutar `python -m stock_ai.demo_seed` desde la raíz del backend.
+entrenado. `demo_anticipado` tiene el plan Premium; las otras dos, Freemium. Premium
+permite buscar, filtrar y paginar todo el historial de decisiones, además de
+exportar recomendaciones a CSV. Freemium muestra las 20 decisiones más recientes
+y las recomendaciones básicas. Las cuentas normales nuevas empiezan en Freemium.
+
+La demo no procesa pagos. Si las cuentas ya existen, se conserva su historial y
+modelo, pero el generador les asigna el plan configurado para cada perfil.
+También puedes ejecutar `python -m stock_ai.demo_seed` desde la raíz del backend.
 
 El endpoint es público mientras `DEMO_MODE=true`. En Render, activa también
 `VITE_DEMO_MODE=true` para mostrar el botón y desactiva ambos valores al

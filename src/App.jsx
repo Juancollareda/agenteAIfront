@@ -10,6 +10,33 @@ const API_BASE_URL = (
 const DEMO_ENABLED = import.meta.env.VITE_DEMO_MODE === "true";
 const DEFAULT_QUESTION = "¿Qué productos debería reabastecer?";
 
+function csvCell(value) {
+  const text = String(value);
+  const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
+
+function downloadRecommendations(recommendations) {
+  const rows = [
+    ["Producto", "Stock actual", "Ventas últimos 7 días", "Cantidad sugerida"],
+    ...recommendations.map((item) => [
+      item.producto,
+      item.stock_actual,
+      item.ventas_ultimos_7_dias,
+      item.cantidad_reponer,
+    ]),
+  ];
+  const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(";")).join("\r\n")}`;
+  const url = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `recomendaciones-stock-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export default function App() {
   const fileInput = useRef(null);
   const [authUser, setAuthUser] = useState(null);
@@ -108,6 +135,10 @@ export default function App() {
     if (!authUser) {
       setDecisions([]);
       setDecisionTotal(0);
+      setDecisionSearch("");
+      setDecisionQuery("");
+      setDecisionFilter("all");
+      setDecisionOffset(0);
       setIsDecisionHistoryOpen(false);
       return;
     }
@@ -424,6 +455,7 @@ export default function App() {
   const suggestedCount = inventory.filter(
     (item) => item.stock_actual < item.ventas_ultimos_7_dias,
   ).length;
+  const isPremium = authUser?.plan === "premium";
 
   if (authLoading) {
     return (
@@ -461,6 +493,10 @@ export default function App() {
             </summary>
             <div className="account-details-panel">
               <strong className="account-details-title">Tu modelo</strong>
+              <div className="account-model-row">
+                <span>Plan</span>
+                <strong>{isPremium ? "Premium" : "Freemium"}</strong>
+              </div>
               {authUser.model_trained ? (
                 <>
                   <div className="account-model-row">
@@ -489,6 +525,9 @@ export default function App() {
               )}
             </div>
           </details>
+          <span className={`plan-badge ${isPremium ? "premium" : "free"}`}>
+            {isPremium ? "Premium" : "Freemium"}
+          </span>
           <span className={`model-status ${authUser.model_trained ? "trained" : ""}`}>
             {authUser.model_trained
               ? `Modelo entrenado · ${authUser.feedback_count} decisiones`
@@ -704,9 +743,19 @@ export default function App() {
                       : "Regla base: stock actual frente a ventas semanales."}
                   </span>
                 </div>
-                <div className="model-insight-count">
-                  <strong>{modelAnalysis.recomendaciones.length}</strong>
-                  <span>para reponer</span>
+                <div className="model-insight-actions">
+                  <div className="model-insight-count">
+                    <strong>{modelAnalysis.recomendaciones.length}</strong>
+                    <span>para reponer</span>
+                  </div>
+                  <button
+                    className="export-button"
+                    type="button"
+                    disabled={!isPremium || modelAnalysis.recomendaciones.length === 0}
+                    onClick={() => downloadRecommendations(modelAnalysis.recomendaciones)}
+                  >
+                    {isPremium ? "Descargar CSV" : "Exportar CSV · Premium"}
+                  </button>
                 </div>
               </div>
               <p className="model-insight-summary">
@@ -819,6 +868,7 @@ export default function App() {
       <DecisionHistory
         decisions={decisions}
         total={decisionTotal}
+        isPremium={isPremium}
         isOpen={isDecisionHistoryOpen}
         search={decisionSearch}
         filter={decisionFilter}
